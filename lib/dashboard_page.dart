@@ -16,8 +16,7 @@ class _DashboardPageState extends State<DashboardPage> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
   Timer? _autoSlideTimer;
-  
-  // List to track multiple selected activities
+
   final List<String> _selectedActivities = [];
 
   final List<String> sliderImages = [
@@ -67,23 +66,22 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA), 
+      backgroundColor: const Color(0xFFF8F9FA),
       body: Stack(
         children: [
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
-              // 1. STRETCHY HERO HEADER
               SliverAppBar(
                 expandedHeight: 280.0,
                 pinned: true,
                 stretch: true,
-                backgroundColor: const Color(0xFF1B5E20),
+                backgroundColor: const Color(0xFF4FBF26), // <-- changed
                 elevation: 0,
                 flexibleSpace: FlexibleSpaceBar(
                   centerTitle: true,
-                  title: const Text('CNP EXPLOREE', 
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.1, fontSize: 16)),
+                  title: const Text('CNP EXPLOREE',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.1, fontSize: 16)),
                   background: _buildHeroSlider(),
                 ),
                 leading: const Icon(Icons.eco_rounded, color: Colors.white),
@@ -95,23 +93,21 @@ class _DashboardPageState extends State<DashboardPage> {
                 ],
               ),
 
-              // 2. TITLE SECTION
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text("Activities", 
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1B5E20))),
-                      Text("Select your jungle adventures", 
-                        style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+                      const Text("Activities",
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF4FBF26))), // <-- changed
+                      Text("Select your jungle adventures",
+                          style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
                     ],
                   ),
                 ),
               ),
 
-              // 3. ACTIVITY LIST
               SliverPadding(
                 padding: const EdgeInsets.only(bottom: 110),
                 sliver: _buildActivitiesFirebaseList(),
@@ -119,7 +115,6 @@ class _DashboardPageState extends State<DashboardPage> {
             ],
           ),
 
-          // 4. FLOATING DOCK
           _buildFloatingActionUI(),
         ],
       ),
@@ -167,10 +162,10 @@ class _DashboardPageState extends State<DashboardPage> {
       stream: FirebaseFirestore.instance.collection('activities').snapshots(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) return const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator()));
-        
+
         return SliverList(
           delegate: SliverChildBuilderDelegate(
-            (context, index) {
+                (context, index) {
               final data = snapshot.data!.docs[index].data() as Map<String, dynamic>;
               final name = data['name'] ?? 'Activity';
               final bool isSelected = _selectedActivities.contains(name);
@@ -178,7 +173,7 @@ class _DashboardPageState extends State<DashboardPage> {
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                height: 85, 
+                height: 85,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(15),
@@ -186,8 +181,8 @@ class _DashboardPageState extends State<DashboardPage> {
                     BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))
                   ],
                   border: Border.all(
-                    color: isSelected ? const Color(0xFF1B5E20) : Colors.transparent, 
-                    width: 1.5
+                      color: isSelected ? const Color(0xFF4FBF26) : Colors.transparent, // <-- changed
+                      width: 1.5
                   ),
                 ),
                 child: Row(
@@ -209,20 +204,20 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                     Padding(
                       padding: const EdgeInsets.only(right: 12),
-                      child: isSelected 
-                        ? IconButton(
-                            icon: const Icon(Icons.check_circle, color: Color(0xFF1B5E20), size: 32),
-                            onPressed: () => setState(() => _selectedActivities.remove(name)),
-                          )
-                        : TextButton(
-                            onPressed: () => setState(() => _selectedActivities.add(name)),
-                            style: TextButton.styleFrom(
-                              backgroundColor: const Color(0xFF1B5E20).withOpacity(0.1),
-                              minimumSize: const Size(65, 34),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            child: const Text("Book", style: TextStyle(color: Color(0xFF1B5E20), fontWeight: FontWeight.bold)),
-                          ),
+                      child: isSelected
+                          ? IconButton(
+                        icon: const Icon(Icons.check_circle, color: Color(0xFF4FBF26), size: 32), // <-- changed
+                        onPressed: () => setState(() => _selectedActivities.remove(name)),
+                      )
+                          : TextButton(
+                        onPressed: () => setState(() => _selectedActivities.add(name)),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFF4FBF26).withOpacity(0.1), // <-- changed
+                          minimumSize: const Size(65, 34),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text("Book", style: TextStyle(color: Color(0xFF4FBF26), fontWeight: FontWeight.bold)), // <-- changed
+                      ),
                     ),
                   ],
                 ),
@@ -250,28 +245,23 @@ class _DashboardPageState extends State<DashboardPage> {
                 height: 55,
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF1B5E20), Color(0xFF1B5E20)]),
+                  gradient: const LinearGradient(colors: [Color(0xFF4FBF26), Color(0xFF4FBF26)]), // <-- changed
                   borderRadius: BorderRadius.circular(15),
-                  boxShadow: [BoxShadow(color: const Color(0xFF1B5E20).withOpacity(0.3), blurRadius: 10)],
+                  boxShadow: [BoxShadow(color: const Color(0xFF4FBF26).withOpacity(0.3), blurRadius: 10)], // <-- changed
                 ),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                  // FIX: Added async/await and clear()
                   onPressed: () async {
                     await Navigator.push(
-                      context, 
-                      MaterialPageRoute(
-                        builder: (context) => BookingPage(activityList: _selectedActivities)
-                      )
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => BookingPage(activityList: _selectedActivities)
+                        )
                     );
-                    
-                    // This executes when the user returns from the BookingPage
-                    setState(() {
-                      _selectedActivities.clear();
-                    });
+                    setState(() => _selectedActivities.clear());
                   },
-                  child: Text("CONFIRM ${_selectedActivities.length}", 
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                  child: Text("CONFIRM ${_selectedActivities.length}",
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                 ),
               ),
             ),
@@ -279,7 +269,7 @@ class _DashboardPageState extends State<DashboardPage> {
           Container(
             height: 55, width: 55,
             decoration: BoxDecoration(
-              color: const Color(0xFFAD1457),
+              color: const Color(0xFFD81B60),
               borderRadius: BorderRadius.circular(15),
               boxShadow: [BoxShadow(color: Colors.pink.withOpacity(0.2), blurRadius: 10)],
             ),

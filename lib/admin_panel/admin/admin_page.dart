@@ -5,7 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 // Ensure these paths match your folder structure
 import 'dashboard/dashboard_page.dart';
 import 'bookings/bookings_page.dart';
-import 'users/users_page.dart';
+import 'guides/assign_guide_page.dart';
 import 'activities/activities_page.dart';
 import 'reports/reports_page.dart';
 
@@ -24,7 +24,7 @@ class _AdminPageState extends State<AdminPage> {
   final List<Widget> _pages = [
     const DashboardPage(),
     const AdminBookingsPage(),
-    const UsersPage(),
+    const AssignGuidePage(),
     const ActivitiesPage(),
     ReportsPage(),
   ];
@@ -46,7 +46,7 @@ class _AdminPageState extends State<AdminPage> {
   // SIGN OUT FUNCTION
   void _logout() async {
     await FirebaseAuth.instance.signOut();
-    // Your AuthWrapper will automatically see the 'null' user 
+    // Your AuthWrapper will automatically see the 'null' user
     // and switch the screen back to the Login Page.
   }
 
@@ -111,7 +111,7 @@ class _AdminPageState extends State<AdminPage> {
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: "Dashboard"),
           BottomNavigationBarItem(icon: Icon(Icons.book_online), label: "Bookings"),
-          BottomNavigationBarItem(icon: Icon(Icons.people), label: "Users"),
+          BottomNavigationBarItem(icon: Icon(Icons.hiking), label: "Guides"),
           BottomNavigationBarItem(icon: Icon(Icons.local_activity), label: "Activities"),
           BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: "Reports"),
         ],

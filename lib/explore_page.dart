@@ -82,7 +82,7 @@ class _ExplorePageState extends State<ExplorePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text("Park Geography", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1B5E20))),
+            const Text("Park Geography", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4FBF26))),
             const SizedBox(height: 15),
             const Text(
               "Chitwan National Park covers an area of 952.63 km². It was established in 1973 as Nepal's first national park.",
@@ -95,7 +95,7 @@ class _ExplorePageState extends State<ExplorePage> {
               icon: const Icon(Icons.map_rounded),
               label: const Text("Open in Google Maps"),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1B5E20),
+                backgroundColor: const Color(0xFF4FBF26),
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -117,7 +117,7 @@ class _ExplorePageState extends State<ExplorePage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Center(child: Text("Wildlife Diversity", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1B5E20)))),
+            const Center(child: Text("Wildlife Diversity", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4FBF26)))),
             const SizedBox(height: 15),
             const Text("The park is home to a vast range of biodiversity:"),
             const SizedBox(height: 10),
@@ -142,7 +142,7 @@ class _ExplorePageState extends State<ExplorePage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Center(child: Text("Major Waterways", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1B5E20)))),
+            const Center(child: Text("Major Waterways", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4FBF26)))),
             const SizedBox(height: 15),
             _riverDetail("Narayani River", "Forms the western boundary of the park."),
             _riverDetail("Rapti River", "The northern border, famous for canoe safaris."),
@@ -157,7 +157,7 @@ class _ExplorePageState extends State<ExplorePage> {
   Widget _infoRow(IconData icon, String text) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [Icon(icon, size: 18, color: Colors.green), const SizedBox(width: 10), Text(text)]),
+      child: Row(children: [Icon(icon, size: 18, color: Color(0xFF4FBF26)), const SizedBox(width: 10), Text(text)]),
     );
   }
 
@@ -207,7 +207,7 @@ class _ExplorePageState extends State<ExplorePage> {
               expandedHeight: 280.0,
               pinned: true,
               stretch: true,
-              backgroundColor: const Color(0xFF1B5E20),
+              backgroundColor: const Color(0xFF4FBF26),
               flexibleSpace: FlexibleSpaceBar(
                 centerTitle: true,
                 title: const Text('EXPLORE CHITWAN',
@@ -349,7 +349,7 @@ class _ExplorePageState extends State<ExplorePage> {
         onChanged: (val) => setState(() => _searchText = val),
         decoration: InputDecoration(
           hintText: 'Search species (e.g. Rhino)...',
-          prefixIcon: const Icon(Icons.search, color: Color(0xFF4CAF50)),
+          prefixIcon: const Icon(Icons.search, color: Color(0xFF4FBF26)),
           suffixIcon: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -373,7 +373,7 @@ class _ExplorePageState extends State<ExplorePage> {
     final categories = ['Mammal', 'Bird', 'Reptile', 'Amphibian'];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        const Text('Refine by Category', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1B5E20))),
+        const Text('Refine by Category', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4FBF26))),
         if (selectedCategory != null || _searchText.isNotEmpty)
           TextButton(onPressed: _clearFilters, child: const Text('Reset', style: TextStyle(color: Colors.red))),
       ]),
@@ -387,7 +387,7 @@ class _ExplorePageState extends State<ExplorePage> {
               label: Text(c),
               selected: selectedCategory == c,
               onSelected: (s) => setState(() => selectedCategory = s ? c : null),
-              selectedColor: const Color(0xFF4CAF50),
+              selectedColor: const Color(0xFF4FBF26),
               labelStyle: TextStyle(
                   color: selectedCategory == c ? Colors.white : Colors.black87,
                   fontWeight: FontWeight.bold),
@@ -449,8 +449,8 @@ class _ExplorePageState extends State<ExplorePage> {
                               const SizedBox(height: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(color: const Color(0xFF4CAF50).withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                                child: Text(animal.status, style: const TextStyle(fontSize: 10, color: Color(0xFF2E7D32), fontWeight: FontWeight.bold)),
+                                decoration: BoxDecoration(color: const Color(0xFF4FBF26).withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
+                                child: Text(animal.status, style: const TextStyle(fontSize: 10, color: Color(0xFF4FBF26), fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
@@ -506,7 +506,7 @@ class _ExplorePageState extends State<ExplorePage> {
 
   Widget _buildSectionHeader(String title, String sub) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1B5E20))),
+      Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF4FBF26))),
       Text(sub, style: const TextStyle(fontSize: 12, color: Colors.grey)),
     ]);
   }

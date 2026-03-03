@@ -1,3 +1,4 @@
+import 'package:cnp_navigator/admin_panel/admin/dashboard/edit_flora_fauna_page.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart'; // For formatting dates
 import 'manage_faqs_page.dart';
@@ -5,6 +6,7 @@ import 'contact_requests_page.dart';
 import 'booking_detail_page.dart';
 import 'edit_rules_page.dart';
 import 'publish_news_page.dart';
+import 'users_page.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -177,35 +179,24 @@ class DashboardPage extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: Container(
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD1C4E9),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black12, blurRadius: 4),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: const [
-                      Icon(Icons.pets, color: Colors.black87),
-                      SizedBox(width: 8),
-                      Text(
-                        "Edit Flora & Fauna",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: _navCard(
+                  context,
+                  "Edit Flora and fauna",
+                  const Color(0xFFE6B7C1),
+                  const EditFloraFaunaPage(),
+                  icon: Icons.pets,
                 ),
               ),
               const SizedBox(width: 16),
-              Expanded(child: Container()), // Empty space to balance row
+              Expanded(
+                child: _navCard(
+                  context,
+                  "Users",
+                  const Color(0xFFD1C4E9),
+                  const UsersPage(),
+                  icon: Icons.people,
+                ),
+              ),
             ],
           ),
         ],
