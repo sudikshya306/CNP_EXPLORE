@@ -1,6 +1,7 @@
 import 'package:cnp_navigator/admin_panel/admin/dashboard/edit_flora_fauna_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart'; // For formatting dates
+import 'package:intl/intl.dart'; 
 import 'manage_faqs_page.dart';
 import 'contact_requests_page.dart';
 import 'booking_detail_page.dart';
@@ -13,13 +14,9 @@ class DashboardPage extends StatelessWidget {
 
   Map<String, dynamic> _getGreeting() {
     final hour = DateTime.now().hour;
-    if (hour < 12) {
-      return {"text": "Good Morning"};
-    } else if (hour < 18) {
-      return {"text": "Good Afternoon"};
-    } else {
-      return {"text": "Good Evening"};
-    }
+    if (hour < 12) return {"text": "Good Morning"};
+    if (hour < 18) return {"text": "Good Afternoon"};
+    return {"text": "Good Evening"};
   }
 
   @override
@@ -31,373 +28,191 @@ class DashboardPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // ===== Greeting Card =====
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(
-                colors: [Colors.green.shade100, Colors.green.shade50],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.green.withOpacity(0.1),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      greetingText,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      "Admin",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const CircleAvatar(
-                  radius: 28,
-                  backgroundColor: Colors.white,
-                  child: Icon(Icons.person, color: Colors.black87, size: 28),
-                )
-              ],
-            ),
-          ),
-
+          // Greeting
+          _buildGreetingHeader(greetingText),
           const SizedBox(height: 16),
 
-          // ===== Metric Cards =====
+          // Metric Cards with Unique Hero Tags
           Row(
             children: [
-              const Expanded(
-                child: MetricCard(
-                  title: "Total Bookings",
-                  value: "150",
-                  colors: [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
-                  icon: Icons.calendar_month,
-                ),
-              ),
-              const SizedBox(width: 12),
               Expanded(
-                child: MetricCard(
-                  title: "Active Users",
-                  value: "78",
-                  colors: [Color(0xFFA5D6A7), Color(0xFF81C784)],
-                  icon: Icons.people,
-                  showActiveDot: true, // Green dot shown
+                child: _buildCountMetric(
+                  "Total Bookings", 
+                  FirebaseFirestore.instance.collectionGroup('bookings').snapshots(),
+                  const [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
+                  Icons.calendar_month,
+                  tag: "hero_bookings",
                 ),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: MetricCard(
-                  title: "New Users",
-                  value: "12",
-                  colors: [Color(0xFFF3E5F5), Color(0xFFE1BEE7)],
-                  icon: Icons.person_add,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCountMetric(
+                  "Active Users", 
+                  FirebaseFirestore.instance.collection('users').snapshots(),
+                  const [Color(0xFFA5D6A7), Color(0xFF81C784)],
+                  Icons.people,
+                  tag: "hero_active",
+                  showDot: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCountMetric(
+                  "New Users", 
+                  FirebaseFirestore.instance.collection('users').snapshots(),
+                  const [Color(0xFFF3E5F5), Color(0xFFE1BEE7)],
+                  Icons.person_add,
+                  tag: "hero_new",
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 16),
-
-          const Text(
-            "Recent Bookings",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
+          const SizedBox(height: 24),
+          const Text("Recent Bookings", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          ..._recentBookings(context),
 
-          const SizedBox(height: 16),
+          // Recent Bookings List
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collectionGroup('bookings').limit(10).snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return Center(child: Text("Error: ${snapshot.error}"));
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
 
-          // ===== Admin Navigation Cards =====
-          Row(
-            children: [
-              Expanded(
-                child: _navCard(
-                  context,
-                  "Manage FAQs",
-                  const Color(0xFFFFF3E0),
-                  const ManageFAQsPage(),
-                  icon: Icons.help_outline,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _navCard(
-                  context,
-                  "Contact Requests",
-                  const Color(0xFFFFEBEE),
-                  const ContactRequestsPage(),
-                  icon: Icons.mail_outline,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _navCard(
-                  context,
-                  "Edit Rules",
-                  const Color(0xFFE3F2FD),
-                  const EditRulesPage(),
-                  icon: Icons.edit,
-                ),
-              ),
-            ],
+              final docs = snapshot.data?.docs ?? [];
+              return Column(
+                children: docs.map((doc) => _buildBookingTile(context, doc.data() as Map<String, dynamic>)).toList(),
+              );
+            },
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
 
-          // ===== Second Row: Publish News & Edit Flora & Fauna =====
-          Row(
-            children: [
-              Expanded(
-                child: _navCard(
-                  context,
-                  "Publish News",
-                  const Color(0xFFFFF9C4),
-                  const PublishNewsPage(),
-                  icon: Icons.newspaper,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _navCard(
-                  context,
-                  "Edit Flora and fauna",
-                  const Color(0xFFE6B7C1),
-                  const EditFloraFaunaPage(),
-                  icon: Icons.pets,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _navCard(
-                  context,
-                  "Users",
-                  const Color(0xFFD1C4E9),
-                  const UsersPage(),
-                  icon: Icons.people,
-                ),
-              ),
-            ],
-          ),
+          // Navigation Grid with Unique Hero Tags
+          _buildNavigationGrid(context),
         ],
       ),
     );
   }
 
-  Widget _navCard(
-      BuildContext context,
-      String title,
-      Color color,
-      Widget page, {
-        IconData? icon,
-      }) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-      },
-      child: Container(
-        height: 90,
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: const [
-            BoxShadow(color: Colors.black12, blurRadius: 4),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) Icon(icon, color: Colors.black87),
-            if (icon != null) const SizedBox(width: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        ),
+  Widget _buildGreetingHeader(String greeting) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(colors: [Colors.green.shade100, Colors.green.shade50]),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(greeting, style: const TextStyle(fontSize: 14, color: Colors.black54)),
+            const Text("Admin", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          ]),
+          const CircleAvatar(backgroundColor: Colors.white, radius: 25, child: Icon(Icons.person, color: Colors.black87)),
+        ],
       ),
     );
   }
 
-  List<Widget> _recentBookings(BuildContext context) {
-    final List<Map<String, dynamic>> bookings = [
-      {
-        "user": "Sudikshya",
-        "activity": "Jeep Safari",
-        "bookedOn": "2026-03-05",
-        "bookedFor": "2026-03-10",
-        "time": "6–10 AM",
-        "price": 3500,
-        "image": "assets/images/jeep safari.jpg"
+  Widget _buildCountMetric(String title, Stream<QuerySnapshot> stream, List<Color> colors, IconData icon, {required String tag, bool showDot = false}) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: stream,
+      builder: (context, snapshot) {
+        String val = snapshot.hasData ? snapshot.data!.docs.length.toString() : "...";
+        return MetricCard(title: title, value: val, colors: colors, icon: icon, showActiveDot: showDot, heroTag: tag);
       },
-      {
-        "user": "Ramesh",
-        "activity": "Elephant Safari",
-        "bookedOn": "2026-03-08",
-        "bookedFor": "2026-03-12",
-        "time": "2–5 PM",
-        "price": 5000,
-        "image": "assets/images/elephant_safari.webp"
-      },
-      {
-        "user": "Sita",
-        "activity": "Bird Watching",
-        "bookedOn": "2026-03-06",
-        "bookedFor": "2026-03-11",
-        "time": "6–10 AM",
-        "price": 1200,
-        "image": "assets/images/bird watching.jpeg"
-      },
-    ];
+    );
+  }
 
-    final DateFormat formatter = DateFormat('MMM dd, yyyy');
+  Widget _buildBookingTile(BuildContext context, Map<String, dynamic> data) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingDetailPage(booking: data, totalAmount: int.tryParse(data['price']?.toString() ?? "0") ?? 0))),
+        leading: const CircleAvatar(backgroundColor: Color(0xFFF4F6F5), child: Icon(Icons.event_note, color: Colors.green)),
+        title: Text("${data['activity'] ?? 'Activity'} - ${data['user'] ?? 'Guest'}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        subtitle: Text("${data['date'] ?? ''} | ${data['time'] ?? ''}"),
+        trailing: Text("Rs. ${data['price'] ?? 0}", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+      ),
+    );
+  }
 
-    return bookings.map((b) {
-      final bookedOn = formatter.format(DateTime.parse(b['bookedOn']));
-      final bookedFor = formatter.format(DateTime.parse(b['bookedFor']));
+  Widget _buildNavigationGrid(BuildContext context) {
+    return Column(
+      children: [
+        Row(children: [
+          Expanded(child: _navCard(context, "FAQs", const Color(0xFFFFF3E0), const ManageFAQsPage(), Icons.help_outline, "hero_faqs")),
+          const SizedBox(width: 10),
+          Expanded(child: _navCard(context, "Mail", const Color(0xFFFFEBEE), const ContactRequestsPage(), Icons.mail_outline, "hero_mail")),
+          const SizedBox(width: 10),
+          Expanded(child: _navCard(context, "Rules", const Color(0xFFE3F2FD), const EditRulesPage(), Icons.edit, "hero_rules")),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _navCard(context, "News", const Color(0xFFFFF9C4), const PublishNewsPage(), Icons.newspaper, "hero_news")),
+          const SizedBox(width: 10),
+          Expanded(child: _navCard(context, "Flora", const Color(0xFFE6B7C1), const EditFloraFaunaPage(), Icons.pets, "hero_flora")),
+          const SizedBox(width: 10),
+          Expanded(child: _navCard(context, "Users", const Color(0xFFD1C4E9), const UsersPage(), Icons.people, "hero_users")),
+        ]),
+      ],
+    );
+  }
 
-      return GestureDetector(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BookingDetailPage(
-                booking: b,
-                totalAmount: b['price'] as int,
-              ),
-            ),
-          );
-        },
-        child: Card(
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ListTile(
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                b['image'] as String,
-                width: 40,
-                height: 40,
-                fit: BoxFit.cover,
-              ),
-            ),
-            title: Text(
-              "${b['activity']} - ${b['user']}",
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text("Booked On: $bookedOn"),
-                Text("Booked For: $bookedFor (${b['time']})"),
-              ],
-            ),
-            trailing: Text(
-              "Rs. ${b['price']}",
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+  Widget _navCard(BuildContext context, String title, Color color, Widget page, IconData icon, String tag) {
+    return GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+      child: Hero(
+        tag: tag, // FIXED: Unique tag for each card
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            height: 85,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 20),
+              const SizedBox(height: 4),
+              FittedBox(child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12))),
+            ]),
           ),
         ),
-      );
-    }).toList();
+      ),
+    );
   }
 }
 
-// ===== Metric Card Widget =====
 class MetricCard extends StatelessWidget {
-  final String title;
-  final String value;
+  final String title, value, heroTag;
   final List<Color> colors;
   final IconData icon;
-  final bool showActiveDot; // <-- new property
+  final bool showActiveDot;
 
-  const MetricCard({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.colors,
-    required this.icon,
-    this.showActiveDot = false, // default false
-  });
+  const MetricCard({super.key, required this.title, required this.value, required this.colors, required this.icon, required this.heroTag, this.showActiveDot = false});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 90,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(colors: colors),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 5),
-        ],
-      ),
-      child: Row(
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: Colors.white,
-                child: Icon(icon, size: 20, color: Colors.black87),
-              ),
-              if (showActiveDot)
-                Positioned(
-                  bottom: -2, // ✅ bottom-right
-                  right: -2,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(title,
-                  style: const TextStyle(fontSize: 12, color: Colors.black54)),
-              const SizedBox(height: 4),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ],
+    return Hero(
+      tag: heroTag, // FIXED: Unique tag for metric cards
+      child: Material(
+        color: Colors.transparent,
+        child: Container(
+          height: 90,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), gradient: LinearGradient(colors: colors)),
+          child: Row(children: [
+            Stack(clipBehavior: Clip.none, children: [
+              CircleAvatar(radius: 15, backgroundColor: Colors.white, child: Icon(icon, size: 16, color: Colors.black87)),
+              if (showActiveDot) Positioned(right: -1, bottom: -1, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)))),
+            ]),
+            const SizedBox(width: 6),
+            Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(title, style: const TextStyle(fontSize: 10, color: Colors.black54), overflow: TextOverflow.ellipsis),
+              FittedBox(child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+            ])),
+          ]),
+        ),
       ),
     );
   }

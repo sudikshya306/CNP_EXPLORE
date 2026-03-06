@@ -8,21 +8,25 @@ import 'package:firebase_storage/firebase_storage.dart';
 class Animal {
   final String id;
   final String name;
+  final String nepaliName;  // Added
   final String status;
   final String mainImg;      // Synchronized naming
   final List<String> moreImg; // Synchronized naming
   final String description;
   final String category;
+  final String habitat;  // Added
   final String diet;
 
   Animal({
     required this.id,
     required this.name,
+    required this.nepaliName,  // Added
     required this.status,
     required this.mainImg,
     required this.moreImg,
     required this.description,
     required this.category,
+    required this.habitat,  // Added
     required this.diet,
   });
 
@@ -30,12 +34,14 @@ class Animal {
     return Animal(
       id: docId,
       name: data['name'] ?? 'Unknown Species',
+      nepaliName: data['nepaliName'] ?? '',  // Added
       status: data['status'] ?? 'Vulnerable',
       // Using 'mainImg' to match the Node.js seeder and common JS standards
       mainImg: data['mainImg'] ?? '', 
       moreImg: List<String>.from(data['moreImg'] ?? []),
       description: data['descriptions'] ?? 'No description available.',
       category: data['category'] ?? 'Mammal',
+      habitat: data['habitat'] ?? '',  // Added
       diet: data['diet'] ?? 'Unknown',
     );
   }
@@ -59,9 +65,11 @@ class AnimalQueryService {
   // --- FEATURE: UPLOAD FULL ANIMAL DATA ---
   Future<void> uploadFullAnimalData({
     required String name,
+    required String nepaliName,  // Added
     required String status,
     required String description,
     required String category,
+    required String habitat,  // Added
     required String diet,
     required File mainImageFile,
     required List<File> moreImageFiles,
@@ -89,9 +97,11 @@ class AnimalQueryService {
       // 3. Save to Firestore (Synchronized keys)
       await _db.collection('animals').add({
         'name': name,
+        'nepaliName': nepaliName,  // Added
         'status': status,
         'descriptions': description,
         'category': category,
+        'habitat': habitat,  // Added
         'diet': diet,
         'mainImg': mainImgUrl, // camelCase
         'moreImg': moreImgUrls, // camelCase

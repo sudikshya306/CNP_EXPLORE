@@ -11,7 +11,8 @@ class PaymentPage extends StatefulWidget {
   final DateTime date;
   final String time;
   final int totalAmount;
-  final String bookingId; // Add this to receive the ID from the previous page
+  final String bookingId;       // received from previous page
+  final String collectionName;  // <--- new parameter
 
   const PaymentPage({
     super.key,
@@ -19,7 +20,8 @@ class PaymentPage extends StatefulWidget {
     required this.date,
     required this.time,
     required this.totalAmount,
-    required this.bookingId, // Make it required
+    required this.bookingId,
+    required this.collectionName, // make it required
   });
 
   @override
@@ -44,13 +46,13 @@ class _PaymentPageState extends State<PaymentPage> {
           secretId: "BhwIWQQADhIYSxILExMcAgFXFhcOBwAKBgAXEQ==",
         ),
         esewaPayment: EsewaPayment(
-          productId: widget.bookingId, // Use your actual booking ID here
+          productId: widget.bookingId,
           productName: widget.activityName,
           productPrice: widget.totalAmount.toString(),
           callbackUrl: "https://example.com/",
         ),
         onPaymentSuccess: (EsewaPaymentSuccessResult data) {
-          // Instead of a generic save, we UPDATE the existing record
+          // update the existing booking document
           _updateBookingStatus(refId: data.refId);
         },
         onPaymentFailure: (data) {
@@ -65,21 +67,20 @@ class _PaymentPageState extends State<PaymentPage> {
     }
   }
 
-  // --- THE FIX: UPDATE EXISTING INSTEAD OF SAVING NEW ---
   Future<void> _updateBookingStatus({required String refId}) async {
     setState(() => isSavingToFirebase = true);
     try {
-      // We use .doc(widget.bookingId).update to avoid duplicates
+      // use dynamic collection name passed from BookingPage
       await FirebaseFirestore.instance
-          .collection('bookings')
+          .collection(widget.collectionName)
           .doc(widget.bookingId)
           .update({
-        'status': 'pending', // Keeps it orange/pending for Admin
+        'status': 'pending',
         'transactionId': refId,
         'paymentMethod': 'eSewa',
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      
+
       if (mounted) _showPendingApprovalDialog();
     } catch (e) {
       debugPrint("Firebase Update Error: $e");
@@ -116,7 +117,6 @@ class _PaymentPageState extends State<PaymentPage> {
 
   @override
   Widget build(BuildContext context) {
-    // ... UI remains the same as your previous code ...
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F5),
       appBar: AppBar(
@@ -179,9 +179,9 @@ class _PaymentPageState extends State<PaymentPage> {
                   backgroundColor: const Color(0xFF4FBF26),
                   disabledBackgroundColor: Colors.grey.shade400,
                 ),
-                child: isSavingToFirebase 
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text("Pay Now", style: TextStyle(color: Colors.black, fontSize: 16)),
+                child: isSavingToFirebase
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text("Pay Now", style: TextStyle(color: Colors.black, fontSize: 16)),
               ),
             ),
           ],

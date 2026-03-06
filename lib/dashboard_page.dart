@@ -17,7 +17,8 @@ class _DashboardPageState extends State<DashboardPage> {
   int _currentPage = 0;
   Timer? _autoSlideTimer;
 
-  final List<String> _selectedActivities = [];
+  // MODIFIED: Changed from List to String to enforce single selection
+  String? _selectedActivity; 
 
   final List<String> sliderImages = [
     "assets/images/cnp image.jpg",
@@ -76,7 +77,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 expandedHeight: 280.0,
                 pinned: true,
                 stretch: true,
-                backgroundColor: const Color(0xFF4FBF26), // <-- changed
+                backgroundColor: const Color(0xFF4FBF26),
                 elevation: 0,
                 flexibleSpace: FlexibleSpaceBar(
                   centerTitle: true,
@@ -100,8 +101,8 @@ class _DashboardPageState extends State<DashboardPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text("Activities",
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF4FBF26))), // <-- changed
-                      Text("Select your jungle adventures",
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF4FBF26))),
+                      Text("Select one adventure to proceed",
                           style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
                     ],
                   ),
@@ -114,7 +115,6 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
           ),
-
           _buildFloatingActionUI(),
         ],
       ),
@@ -168,7 +168,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 (context, index) {
               final data = snapshot.data!.docs[index].data() as Map<String, dynamic>;
               final name = data['name'] ?? 'Activity';
-              final bool isSelected = _selectedActivities.contains(name);
+              
+              // MODIFIED: Check against single String instead of List
+              final bool isSelected = _selectedActivity == name;
 
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
@@ -181,7 +183,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))
                   ],
                   border: Border.all(
-                      color: isSelected ? const Color(0xFF4FBF26) : Colors.transparent, // <-- changed
+                      color: isSelected ? const Color(0xFF4FBF26) : Colors.transparent,
                       width: 1.5
                   ),
                 ),
@@ -206,17 +208,17 @@ class _DashboardPageState extends State<DashboardPage> {
                       padding: const EdgeInsets.only(right: 12),
                       child: isSelected
                           ? IconButton(
-                        icon: const Icon(Icons.check_circle, color: Color(0xFF4FBF26), size: 32), // <-- changed
-                        onPressed: () => setState(() => _selectedActivities.remove(name)),
+                        icon: const Icon(Icons.check_circle, color: Color(0xFF4FBF26), size: 32),
+                        onPressed: () => setState(() => _selectedActivity = null),
                       )
                           : TextButton(
-                        onPressed: () => setState(() => _selectedActivities.add(name)),
+                        onPressed: () => setState(() => _selectedActivity = name), // MODIFIED: Sets single value
                         style: TextButton.styleFrom(
-                          backgroundColor: const Color(0xFF4FBF26).withOpacity(0.1), // <-- changed
+                          backgroundColor: const Color(0xFF4FBF26).withOpacity(0.1),
                           minimumSize: const Size(65, 34),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                        child: const Text("Book", style: TextStyle(color: Color(0xFF4FBF26), fontWeight: FontWeight.bold)), // <-- changed
+                        child: const Text("Book", style: TextStyle(color: Color(0xFF4FBF26), fontWeight: FontWeight.bold)),
                       ),
                     ),
                   ],
@@ -238,29 +240,35 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          if (_selectedActivities.isNotEmpty)
+          if (_selectedActivity != null) // MODIFIED: Check for single selection
             Expanded(
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 400),
                 height: 55,
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF4FBF26), Color(0xFF4FBF26)]), // <-- changed
+                  gradient: const LinearGradient(colors: [Color(0xFF4FBF26), Color(0xFF4FBF26)]),
                   borderRadius: BorderRadius.circular(15),
-                  boxShadow: [BoxShadow(color: const Color(0xFF4FBF26).withOpacity(0.3), blurRadius: 10)], // <-- changed
+                  boxShadow: [BoxShadow(color: const Color(0xFF4FBF26).withOpacity(0.3), blurRadius: 10)],
                 ),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.transparent, shadowColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                   onPressed: () async {
+                    // ADDED: Logic to create dynamic collection name (e.g., jeep_safari_bookings)
+                    String dynamicCollection = "${_selectedActivity!.toLowerCase().replaceAll(' ', '_')}_bookings";
+
                     await Navigator.push(
                         context,
                         MaterialPageRoute(
-                            builder: (context) => BookingPage(activityList: _selectedActivities)
+                            builder: (context) => BookingPage(
+                              activityList: [_selectedActivity!], 
+                              collectionName: dynamicCollection // Passes specific collection
+                            )
                         )
                     );
-                    setState(() => _selectedActivities.clear());
+                    setState(() => _selectedActivity = null);
                   },
-                  child: Text("CONFIRM ${_selectedActivities.length}",
+                  child: Text("CONFIRM $_selectedActivity",
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                 ),
               ),

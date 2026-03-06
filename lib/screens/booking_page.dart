@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'payment_page.dart';
 
@@ -69,20 +69,26 @@ final Map<String, ActivityInfo> activityData = {
     saarc: 400,
     tourist: 400,
     timeSlots: [
-      "10:00 AM - 10:30 AM", "10:30 AM - 11:00 AM",
-      "11:00 AM - 11:30 AM", "11:30 AM - 12:00 PM",
-      "12:00 PM - 12:30 PM", "12:30 PM - 1:00 PM",
-      "1:00 PM - 1:30 PM", "1:30 PM - 2:00 PM",
-      "2:00 PM - 2:30 PM", "2:30 PM - 3:00 PM",
-      "3:00 PM - 3:30 PM", "3:30 PM - 4:00 PM",
-      "4:00 PM - 4:30 PM", "4:30 PM - 5:00 PM",
+      "10:00 AM - 11:00 AM",
+      "11:00 AM - 12:00 PM",
+      "12:00 PM - 1:00 PM",
+      "1:00 PM - 2:00 PM",
+      "2:00 PM - 3:00 PM",
+      "3:00 PM - 4:00 PM",
+      "4:00 PM - 5:00 PM",
     ],
   ),
 };
 
 class BookingPage extends StatefulWidget {
   final List<String> activityList;
-  const BookingPage({super.key, required this.activityList});
+  final String collectionName;
+
+  const BookingPage({
+    super.key,
+    required this.activityList,
+    required this.collectionName,
+  });
 
   @override
   State<BookingPage> createState() => _BookingPageState();
@@ -92,41 +98,44 @@ class _BookingPageState extends State<BookingPage> {
   String selectedTime = "";
   DateTime? selectedDate;
   int domesticCount = 0, saarcCount = 0, touristCount = 0;
-  bool showReview = false, isSaving = false; 
+  bool showReview = false, isSaving = false;
 
-  // --- LOGIC FOR PERSON LIMIT ---
   int get totalPersonCount => domesticCount + saarcCount + touristCount;
-  final int maxPersons = 5;
+  final int maxPersons = 10;
 
-  int calculateGrandTotal() {
-    int total = 0;
-    for (var actName in widget.activityList) {
-      final info = activityData[actName];
-      if (info != null) {
-        total += (domesticCount * info.domestic) +
-                 (saarcCount * info.saarc) +
-                 (touristCount * info.tourist);
-      }
-    }
-    return total;
-  }
-
+  // --- CORE UPDATED LOGIC ---
   Future<void> _saveToFirebase(int total) async {
     setState(() => isSaving = true);
+    
     try {
       final User? user = FirebaseAuth.instance.currentUser;
-      
-      if (user == null) {
-        throw Exception("No user logged in. Please sign in to book.");
+      if (user == null) throw Exception("No user logged in.");
+
+      String formattedDate = DateFormat('yyyy-MM-dd').format(selectedDate!);
+
+      // STEP 1: CROSS-ACTIVITY CONFLICT CHECK
+      // Searches all collections named 'bookings' for this user/date/time
+      final conflictCheck = await FirebaseFirestore.instance
+          .collectionGroup('bookings')
+          .where('userId', isEqualTo: user.uid)
+          .where('date', isEqualTo: formattedDate)
+          .where('time', isEqualTo: selectedTime)
+          .get();
+
+      if (!mounted) return;
+
+      if (conflictCheck.docs.isNotEmpty) {
+        _showConflictDialog(); 
+        setState(() => isSaving = false);
+        return;
       }
 
-      String nameToSave = user.displayName ?? user.email?.split('@')[0] ?? "Guest User";
-
-      final docRef = await FirebaseFirestore.instance.collection('bookings').add({
+      // STEP 2: PROCEED TO BOOKING
+      final docRef = await FirebaseFirestore.instance.collection(widget.collectionName).add({
         'userId': user.uid,
-        'userName': nameToSave,
-        'activities': widget.activityList,
-        'date': selectedDate != null ? DateFormat('yyyy-MM-dd').format(selectedDate!) : "",
+        'userName': user.displayName ?? user.email?.split('@')[0] ?? "Guest User",
+        'activity': widget.activityList.first,
+        'date': formattedDate,
         'time': selectedTime,
         'visitorCounts': {
           'domestic': domesticCount,
@@ -137,14 +146,15 @@ class _BookingPageState extends State<BookingPage> {
         'status': 'Pending',
         'bookingTimestamp': FieldValue.serverTimestamp(),
       });
-      
+
       if (mounted) {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => PaymentPage(
               bookingId: docRef.id,
-              activityName: widget.activityList.join(", "),
+              collectionName: widget.collectionName,
+              activityName: widget.activityList.first,
               date: selectedDate!,
               time: selectedTime,
               totalAmount: total,
@@ -153,17 +163,49 @@ class _BookingPageState extends State<BookingPage> {
         );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e")),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error: $e"),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => isSaving = false);
     }
   }
 
-  List<String> getAvailableTimeSlots() {
-    if (widget.activityList.isEmpty) return [];
-    return activityData[widget.activityList.first]?.timeSlots ?? [];
+  // UPDATED DIALOG WITH YOUR SPECIFIC MESSAGE
+  void _showConflictDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 10),
+            Text("Unavailable"),
+          ],
+        ),
+        content: const Text("Already booked in that shift. Please choose a different time."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("OK", style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  int calculateGrandTotal() {
+    if (widget.activityList.isEmpty) return 0;
+    final info = activityData[widget.activityList.first];
+    if (info == null) return 0;
+    return (domesticCount * info.domestic) + (saarcCount * info.saarc) + (touristCount * info.tourist);
   }
 
   @override
@@ -172,311 +214,177 @@ class _BookingPageState extends State<BookingPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F5),
       appBar: AppBar(
-        title: const Text("Booking Details"),
+        title: Text("${widget.activityList.first} Booking"),
         backgroundColor: const Color(0xFF4FBF26),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: showReview ? _buildReview(total) : _buildBookingForm(total),
-      ),
+      body: isSaving 
+          ? const Center(child: CircularProgressIndicator(color: Colors.green))
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: showReview ? _buildReview(total) : _buildBookingForm(total),
+            ),
     );
   }
 
   Widget _buildBookingForm(int total) {
-    int unitPriceDomestic = 0;
-    int unitPriceSaarc = 0;
-    int unitPriceTourist = 0;
-
-    for (var actName in widget.activityList) {
-      final info = activityData[actName];
-      if (info != null) {
-        unitPriceDomestic += info.domestic;
-        unitPriceSaarc += info.saarc;
-        unitPriceTourist += info.tourist;
-      }
-    }
-
+    final info = activityData[widget.activityList.first];
     return ListView(
       children: [
-        // Activity Price Breakdown Section
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardStyle(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Selected Activities & Rates", 
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const Divider(height: 20),
-              ...widget.activityList.map((actName) {
-                final info = activityData[actName];
-                if (info == null) return const SizedBox.shrink();
-                
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.check_circle, color: Colors.green, size: 16),
-                          const SizedBox(width: 8),
-                          Text(actName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          _priceItem("Domestic", info.domestic),
-                          _priceItem("SAARC", info.saarc),
-                          _priceItem("Tourist", info.tourist),
-                        ],
-                      ),
-                      if (widget.activityList.last != actName) 
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8.0),
-                          child: Divider(color: Color(0xFFF0F0F0)),
-                        ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ],
-          ),
-        ),
+        _buildSectionCard("Pricing Rates", children: [
+          if (info != null)
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              _priceItem("Domestic", info.domestic),
+              _priceItem("SAARC", info.saarc),
+              _priceItem("Tourist", info.tourist),
+            ]),
+        ]),
         const SizedBox(height: 16),
-        // Date Selection
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardStyle(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Select Date", style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              GestureDetector(
-                onTap: pickDate,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade400),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(selectedDate == null
-                          ? "Choose a date"
-                          : DateFormat('yyyy-MM-dd').format(selectedDate!)),
-                      const Icon(Icons.calendar_today, color: Colors.green, size: 20),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _buildDateCard(),
         const SizedBox(height: 16),
-        // Time Selection
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardStyle(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Select Time", style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: selectedTime.isEmpty ? null : selectedTime,
-                decoration: const InputDecoration(border: OutlineInputBorder()),
-                hint: const Text('--- Select ---'),
-                items: getAvailableTimeSlots()
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                    .toList(),
-                onChanged: (value) {
-                  setState(() => selectedTime = value!);
-                },
-              ),
-            ],
-          ),
-        ),
+        _buildTimeCard(),
         const SizedBox(height: 16),
-        // Visitor Counters with Person Limit
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardStyle(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text("Visitors", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  Text("$totalPersonCount / $maxPersons Persons", 
-                    style: TextStyle(
-                      color: totalPersonCount >= maxPersons ? Colors.red : Colors.grey,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    )),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _counterRow(
-                  "Domestic (Nepal)", 
-                  "Rs. $unitPriceDomestic/person", 
-                  domesticCount, 
-                  totalPersonCount < maxPersons ? () => setState(() => domesticCount++) : null, 
-                  () => setState(() => domesticCount--)),
-              _counterRow(
-                  "SAARC Countries", 
-                  "Rs. $unitPriceSaarc/person", 
-                  saarcCount, 
-                  totalPersonCount < maxPersons ? () => setState(() => saarcCount++) : null, 
-                  () => setState(() => saarcCount--)),
-              _counterRow(
-                  "Other Tourists", 
-                  "Rs. $unitPriceTourist/person", 
-                  touristCount, 
-                  totalPersonCount < maxPersons ? () => setState(() => touristCount++) : null, 
-                  () => setState(() => touristCount--)),
-            ],
-          ),
-        ),
+        _buildVisitorCard(info),
         const SizedBox(height: 16),
-        // Total Amount
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardStyle(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text("Total Amount", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 8),
-              Text("Rs. $total", style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.green)),
-            ],
-          ),
-        ),
+        _buildTotalCard(total),
         const SizedBox(height: 24),
-        SizedBox(
-          height: 48,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4FBF26)),
-            onPressed: total == 0 || selectedDate == null || selectedTime.isEmpty || totalPersonCount > maxPersons
-                ? null
-                : () => setState(() => showReview = true),
-            child: const Text("Continue to Review", style: TextStyle(fontSize: 16, color: Colors.black, fontWeight: FontWeight.bold)),
+        _buildSubmitButton(total),
+      ],
+    );
+  }
+
+  // --- UI HELPER WIDGETS ---
+  Widget _buildSectionCard(String title, {required List<Widget> children}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardStyle(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        const Divider(height: 20),
+        ...children,
+      ]),
+    );
+  }
+
+  Widget _buildDateCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardStyle(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text("Select Date", style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: pickDate,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+            decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade400), borderRadius: BorderRadius.circular(8)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text(selectedDate == null ? "Choose a date" : DateFormat('yyyy-MM-dd').format(selectedDate!)),
+              const Icon(Icons.calendar_today, color: Colors.green, size: 20),
+            ]),
           ),
         ),
-      ],
+      ]),
     );
   }
 
-  Widget _priceItem(String label, int price) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-        Text("Rs. $price", style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-      ],
-    );
-  }
-
-  Widget _buildReview(int total) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text("Booking Summary", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 20),
-        _summaryRow("Activities", widget.activityList.join(", ")),
-        _summaryRow("Date", DateFormat('yyyy-MM-dd').format(selectedDate!)),
-        _summaryRow("Time", selectedTime),
-        const Divider(height: 30, thickness: 1),
-        const Text("Visitors", style: TextStyle(fontWeight: FontWeight.bold)),
-        if (domesticCount > 0) _summaryRow("Domestic", "$domesticCount"),
-        if (saarcCount > 0) _summaryRow("SAARC", "$saarcCount"),
-        if (touristCount > 0) _summaryRow("Other Tourists", "$touristCount"),
-        _summaryRow("Total Persons", "$totalPersonCount"),
-        const Divider(height: 30, thickness: 1),
-        _summaryRow("Total Amount", "Rs. $total"),
-        const Spacer(),
-        Row(
-          children: [
-            Expanded(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.grey.shade300),
-                onPressed: () => setState(() => showReview = false),
-                child: const Text("Edit", style: TextStyle(color: Colors.black)),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4FBF26)),
-                onPressed: isSaving ? null : () => _saveToFirebase(total),
-                child: isSaving 
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
-                  : const Text("Confirm & Pay", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
+  Widget _buildTimeCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardStyle(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text("Select Time", style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          value: selectedTime.isEmpty ? null : selectedTime,
+          decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 10)),
+          hint: const Text('--- Select ---'),
+          items: (activityData[widget.activityList.first]?.timeSlots ?? []).map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+          onChanged: (value) => setState(() => selectedTime = value!),
         ),
-      ],
+      ]),
     );
   }
 
-  Widget _counterRow(String label, String priceUnit, int count, VoidCallback? onAdd, VoidCallback onRemove) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label),
-              Text(priceUnit, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            IconButton(icon: const Icon(Icons.remove), onPressed: count > 0 ? onRemove : null),
-            Text("$count"),
-            // onAdd is null when max is reached, disabling the button
-            IconButton(icon: const Icon(Icons.add), onPressed: onAdd),
-          ],
-        ),
-      ],
+  Widget _buildVisitorCard(ActivityInfo? info) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardStyle(),
+      child: Column(children: [
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text("Visitors", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          Text("$totalPersonCount / $maxPersons Persons", style: TextStyle(color: totalPersonCount >= maxPersons ? Colors.red : Colors.grey, fontWeight: FontWeight.bold, fontSize: 12)),
+        ]),
+        const SizedBox(height: 8),
+        _counterRow("Domestic", "Rs. ${info?.domestic}", domesticCount, totalPersonCount < maxPersons ? () => setState(() => domesticCount++) : null, () => setState(() => domesticCount--)),
+        _counterRow("SAARC", "Rs. ${info?.saarc}", saarcCount, totalPersonCount < maxPersons ? () => setState(() => saarcCount++) : null, () => setState(() => saarcCount--)),
+        _counterRow("Tourist", "Rs. ${info?.tourist}", touristCount, totalPersonCount < maxPersons ? () => setState(() => touristCount++) : null, () => setState(() => touristCount--)),
+      ]),
     );
   }
 
-  Widget _summaryRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(color: Colors.black54)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
-        ],
+  Widget _buildTotalCard(int total) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _cardStyle(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text("Total Amount", style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Text("Rs. $total", style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.green)),
+      ]),
+    );
+  }
+
+  Widget _buildSubmitButton(int total) {
+    bool isValid = total > 0 && selectedDate != null && selectedTime.isNotEmpty && totalPersonCount <= maxPersons;
+    return SizedBox(
+      width: double.infinity,
+      height: 50,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4FBF26), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+        onPressed: isValid ? () => setState(() => showReview = true) : null,
+        child: const Text("Continue to Review", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 16)),
       ),
     );
   }
 
-  BoxDecoration _cardStyle() => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(12),
-    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 6)],
-  );
+  Widget _buildReview(int total) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text("Booking Summary", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 20),
+      _summaryRow("Activity", widget.activityList.first),
+      _summaryRow("Date", DateFormat('yyyy-MM-dd').format(selectedDate!)),
+      _summaryRow("Time", selectedTime),
+      const Divider(height: 30),
+      _summaryRow("Total Persons", "$totalPersonCount"),
+      _summaryRow("Total Amount", "Rs. $total"),
+      const Spacer(),
+      Row(children: [
+        Expanded(child: OutlinedButton(onPressed: () => setState(() => showReview = false), child: const Text("Edit"))),
+        const SizedBox(width: 16),
+        Expanded(
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4FBF26)),
+            onPressed: isSaving ? null : () => _saveToFirebase(total),
+            child: const Text("Confirm & Pay", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ]),
+    ]);
+  }
 
+  Widget _priceItem(String l, int p) => Column(children: [Text(l, style: const TextStyle(fontSize: 11, color: Colors.grey)), Text("Rs. $p", style: const TextStyle(fontWeight: FontWeight.bold))]);
+  Widget _summaryRow(String l, String v) => Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l), Text(v, style: const TextStyle(fontWeight: FontWeight.bold))]));
+  Widget _counterRow(String l, String p, int c, VoidCallback? add, VoidCallback rem) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l), Text(p, style: const TextStyle(fontSize: 10, color: Colors.grey))]), Row(children: [IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: c > 0 ? rem : null), Text("$c", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)), IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: add)])]);
+  BoxDecoration _cardStyle() => BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]);
+  
   Future<void> pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+    final d = await showDatePicker(
+      context: context, 
+      initialDate: DateTime.now(), 
+      firstDate: DateTime.now(), 
+      lastDate: DateTime.now().add(const Duration(days: 365))
     );
-    if (picked != null) setState(() => selectedDate = picked);
+    if (d != null) setState(() => selectedDate = d);
   }
 }

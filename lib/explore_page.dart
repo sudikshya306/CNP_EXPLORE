@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart'; // Add this to pubspec.yaml
+import 'package:url_launcher/url_launcher.dart'; 
 import 'package:cnp_navigator/animal_detail_page.dart';
 import 'package:cnp_navigator/database/db_animals.dart';
 import 'package:cnp_navigator/screens/rules/rules_page.dart';
@@ -64,117 +64,227 @@ class _ExplorePageState extends State<ExplorePage> {
   }
 
   // --- NAVIGATION HELPERS ---
-
   Future<void> _launchGoogleMaps() async {
-    // Coordinates for Chitwan National Park
     final Uri url = Uri.parse("https://www.google.com/maps/search/?api=1&query=Chitwan+National+Park");
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       debugPrint("Could not launch maps");
     }
   }
 
-  void _showAreaInfo() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  // --- REFINED CATEGORY LOGIC ---
+  Widget _buildRefinedCategoryFilter() {
+    final categories = [
+      'Mammals', 
+      'Trees & Plants', 
+      'Reptiles', 
+      'Amphibians', 
+      'Butterflies'
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text("Park Geography", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4FBF26))),
-            const SizedBox(height: 15),
             const Text(
-              "Chitwan National Park covers an area of 952.63 km². It was established in 1973 as Nepal's first national park.",
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, color: Colors.black87),
+              'Refine by Category',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4FBF26), fontSize: 16),
             ),
-            const SizedBox(height: 25),
-            ElevatedButton.icon(
-              onPressed: _launchGoogleMaps,
-              icon: const Icon(Icons.map_rounded),
-              label: const Text("Open in Google Maps"),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4FBF26),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            if (selectedCategory != null || _searchText.isNotEmpty)
+              TextButton(
+                onPressed: _clearFilters,
+                child: const Text('Reset All', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: categories.map((cat) {
+              final isSelected = selectedCategory == cat;
+              return Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: ChoiceChip(
+                  label: Text(cat),
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    setState(() {
+                      selectedCategory = selected ? cat : null;
+                    });
+                  },
+                  selectedColor: const Color(0xFF4FBF26),
+                  backgroundColor: Colors.white,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.white : Colors.black87,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: isSelected ? Colors.transparent : Colors.grey.shade300),
+                  ),
+                  elevation: isSelected ? 4 : 0,
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- THE ENCYCLOPEDIA (HORIZONTAL LIST) ---
+  Widget _buildWildlifeEncyclopedia() {
+    return SliverToBoxAdapter(
+      child: StreamBuilder<List<Animal>>(
+        stream: _animalsStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+          }
+          if (!snapshot.hasData || snapshot.data!.isEmpty) {
+            return const SizedBox(height: 100, child: Center(child: Text("Wildlife data unavailable.")));
+          }
+
+          final filteredList = _applyFilters(snapshot.data!);
+          
+          if (filteredList.isEmpty) {
+            return const SizedBox(height: 150, child: Center(child: Text("No species match your filter.")));
+          }
+
+          return SizedBox(
+            height: 280,
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: filteredList.length,
+              itemBuilder: (context, index) {
+                final animal = filteredList[index];
+                return _buildSpeciesCard(animal);
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSpeciesCard(Animal animal) {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AnimalDetailPage(animal: {
+            'name': animal.name,
+            'nepaliName': animal.nepaliName,
+            'category': animal.category,
+            'status': animal.status,
+            'habitat': animal.habitat,
+            'description': animal.description,
+            'mainImg': animal.mainImg,
+            'moreImg': animal.moreImg,
+          }),
+        ),
+      ),
+      child: Container(
+        width: 200,
+        margin: const EdgeInsets.only(right: 18, bottom: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 6),
+            )
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 3,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: Stack(
+                  children: [
+                    Image.network(
+                      animal.mainImg,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (c, e, s) => Container(
+                        color: Colors.green.shade50,
+                        child: const Icon(Icons.nature_outlined, color: Colors.green),
+                      ),
+                    ),
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black45,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          animal.category,
+                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      animal.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      animal.nepaliName.isNotEmpty ? animal.nepaliName : "Species info",
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4FBF26).withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        animal.status,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF4FBF26),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
           ],
         ),
       ),
     );
   }
 
-  void _showSpeciesInfo() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Center(child: Text("Wildlife Diversity", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4FBF26)))),
-            const SizedBox(height: 15),
-            const Text("The park is home to a vast range of biodiversity:"),
-            const SizedBox(height: 10),
-            _infoRow(Icons.check_circle, "68 species of mammals (Tigers, Rhinos)"),
-            _infoRow(Icons.check_circle, "544 species of birds"),
-            _infoRow(Icons.check_circle, "126 species of fish"),
-            _infoRow(Icons.check_circle, "56 species of herpetofauna"),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRiversInfo() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Center(child: Text("Major Waterways", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4FBF26)))),
-            const SizedBox(height: 15),
-            _riverDetail("Narayani River", "Forms the western boundary of the park."),
-            _riverDetail("Rapti River", "The northern border, famous for canoe safaris."),
-            _riverDetail("Reu River", "Flows through the southern valley."),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(children: [Icon(icon, size: 18, color: Color(0xFF4FBF26)), const SizedBox(width: 10), Text(text)]),
-    );
-  }
-
-  Widget _riverDetail(String name, String desc) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          Text(desc, style: const TextStyle(color: Colors.black54, fontSize: 14)),
-        ],
-      ),
-    );
-  }
-
-  // --- FILTER LOGIC ---
+  // --- HELPER LOGIC ---
   void _clearFilters() {
     setState(() {
       selectedCategory = null;
@@ -188,7 +298,8 @@ class _ExplorePageState extends State<ExplorePage> {
       final matchesCategory = selectedCategory == null ||
           animal.category.toLowerCase() == selectedCategory!.toLowerCase();
       final matchesSearch = _searchText.isEmpty ||
-          animal.name.toLowerCase().contains(_searchText.toLowerCase());
+          animal.name.toLowerCase().contains(_searchText.toLowerCase()) ||
+          animal.nepaliName.toLowerCase().contains(_searchText.toLowerCase());
       return matchesCategory && matchesSearch;
     }).toList();
   }
@@ -235,13 +346,12 @@ class _ExplorePageState extends State<ExplorePage> {
                   children: [
                     _buildSearchBar(),
                     const SizedBox(height: 20),
-                    _buildFilterSection(),
+                    _buildRefinedCategoryFilter(),
                   ],
                 ),
               ),
             ),
 
-            // 3. UPDATED STATS SECTION
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -255,7 +365,8 @@ class _ExplorePageState extends State<ExplorePage> {
                 child: _buildSectionHeader('🐅 Wildlife Encyclopedia', 'Discover the park residents'),
               ),
             ),
-            _buildWildlifeHorizontalList(),
+
+            _buildWildlifeEncyclopedia(),
 
             SliverToBoxAdapter(
               child: Padding(
@@ -278,16 +389,14 @@ class _ExplorePageState extends State<ExplorePage> {
     );
   }
 
-  // --- UI COMPONENTS ---
-
   Widget _buildOverviewSection() {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        _Stat(Icons.landscape, '952', 'km²', onTap: _showAreaInfo),
-        _Stat(Icons.pets, '68', 'Species', onTap: _showSpeciesInfo),
-        _Stat(Icons.water_drop, '3', 'Rivers', onTap: _showRiversInfo),
+        _Stat(Icons.landscape, '952', 'km²', onTap: _launchGoogleMaps),
+        _Stat(Icons.pets, '68', 'Species', onTap: () {}),
+        _Stat(Icons.water_drop, '3', 'Rivers', onTap: () {}),
       ]),
     );
   }
@@ -299,38 +408,14 @@ class _ExplorePageState extends State<ExplorePage> {
         PageView.builder(
           controller: _pageController,
           itemCount: _carouselImages.length,
-          onPageChanged: (idx) {
-            setState(() => _currentPage = idx);
-          },
+          onPageChanged: (idx) => setState(() => _currentPage = idx),
           itemBuilder: (ctx, i) => Image.asset(_carouselImages[i], fit: BoxFit.cover),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+              begin: Alignment.topCenter, end: Alignment.bottomCenter,
               colors: [Colors.transparent, Colors.black87],
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 60,
-          left: 0,
-          right: 0,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(
-              _carouselImages.length,
-              (i) => AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                height: 6,
-                width: _currentPage == i ? 24 : 6,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(_currentPage == i ? 0.9 : 0.4),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
             ),
           ),
         ),
@@ -348,20 +433,8 @@ class _ExplorePageState extends State<ExplorePage> {
         controller: _searchController,
         onChanged: (val) => setState(() => _searchText = val),
         decoration: InputDecoration(
-          hintText: 'Search species (e.g. Rhino)...',
+          hintText: 'Search species or trees...',
           prefixIcon: const Icon(Icons.search, color: Color(0xFF4FBF26)),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(icon: const Icon(Icons.camera_alt_rounded, color: Colors.grey), onPressed: () {}),
-              if (_searchText.isNotEmpty)
-                IconButton(icon: const Icon(Icons.clear), onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchText = "");
-                  },
-                ),
-            ],
-          ),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15),
         ),
@@ -369,110 +442,11 @@ class _ExplorePageState extends State<ExplorePage> {
     );
   }
 
-  Widget _buildFilterSection() {
-    final categories = ['Mammal', 'Bird', 'Reptile', 'Amphibian'];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        const Text('Refine by Category', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4FBF26))),
-        if (selectedCategory != null || _searchText.isNotEmpty)
-          TextButton(onPressed: _clearFilters, child: const Text('Reset', style: TextStyle(color: Colors.red))),
-      ]),
-      const SizedBox(height: 8),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Wrap(
-          spacing: 8,
-          children: categories.map((c) {
-            return ChoiceChip(
-              label: Text(c),
-              selected: selectedCategory == c,
-              onSelected: (s) => setState(() => selectedCategory = s ? c : null),
-              selectedColor: const Color(0xFF4FBF26),
-              labelStyle: TextStyle(
-                  color: selectedCategory == c ? Colors.white : Colors.black87,
-                  fontWeight: FontWeight.bold),
-            );
-          }).toList(),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _buildWildlifeHorizontalList() {
-    return SliverToBoxAdapter(
-      child: StreamBuilder<List<Animal>>(
-        stream: _animalsStream,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
-          }
-          if (!snapshot.hasData || snapshot.data!.isEmpty) return const Center(child: Text("No animals found."));
-          final filteredList = _applyFilters(snapshot.data!);
-          if (filteredList.isEmpty) return const SizedBox(height: 100, child: Center(child: Text("No matches found.")));
-
-          return SizedBox(
-            height: 250,
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: filteredList.length,
-              itemBuilder: (context, index) {
-                final animal = filteredList[index];
-                return GestureDetector(
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => AnimalDetailPage(animal: {
-                    'name': animal.name, 'category': animal.category, 'status': animal.status,
-                    'diet': animal.diet, 'description': animal.description, 'mainImg': animal.mainImg, 'moreImg': animal.moreImg,
-                  }))),
-                  child: Container(
-                    width: 220,
-                    margin: const EdgeInsets.only(right: 15, bottom: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 5))],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                          child: Image.network(animal.mainImg, height: 130, width: double.infinity, fit: BoxFit.cover,
-                              errorBuilder: (c, e, s) => Container(color: Colors.grey, height: 130)),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(animal.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(color: const Color(0xFF4FBF26).withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                                child: Text(animal.status, style: const TextStyle(fontSize: 10, color: Color(0xFF4FBF26), fontWeight: FontWeight.bold)),
-                              ),
-                            ],
-                          ),
-                        )
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _buildChatbotFAB(BuildContext context) {
     return Container(
       height: 55, width: 55,
-      decoration: BoxDecoration(color: const Color(0xFFAD1457), borderRadius: BorderRadius.circular(15),
-        boxShadow: [BoxShadow(color: Colors.pink.withOpacity(0.2), blurRadius: 10)]),
-      child: IconButton(icon: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 24),
+      decoration: BoxDecoration(color: const Color(0xFFAD1457), borderRadius: BorderRadius.circular(15)),
+      child: IconButton(icon: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white),
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ChatbotPage())),
       ),
     );
@@ -512,27 +486,23 @@ class _ExplorePageState extends State<ExplorePage> {
   }
 }
 
-// --- STAT WIDGET ---
 class _Stat extends StatelessWidget {
   final IconData icon;
   final String val;
   final String label;
   final VoidCallback onTap;
+  
   const _Stat(this.icon, this.val, this.label, {required this.onTap});
-
+  
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Column(children: [
-          Icon(icon, color: Colors.green),
-          Text(val, style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(fontSize: 10))
-        ]),
-      ),
+      child: Column(children: [
+        Icon(icon, color: Colors.green),
+        Text(val, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(fontSize: 10))
+      ]),
     );
   }
 }
@@ -541,15 +511,20 @@ class _SeasonRow extends StatelessWidget {
   final String date;
   final String desc;
   final Color color;
+  
   const _SeasonRow(this.date, this.desc, this.color);
+  
   @override
   Widget build(BuildContext context) {
-    return Padding(padding: const EdgeInsets.all(15), child: Row(children: [
-          Container(width: 4, height: 18, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 15),
-          Text(date, style: const TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(width: 10),
-          Expanded(child: Text(desc, style: const TextStyle(fontSize: 12, color: Colors.black54))),
-        ]));
+    return Padding(
+      padding: const EdgeInsets.all(15),
+      child: Row(children: [
+        Container(width: 4, height: 18, color: color),
+        const SizedBox(width: 15),
+        Text(date, style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(width: 10),
+        Expanded(child: Text(desc, style: const TextStyle(fontSize: 12, color: Colors.black54)))
+      ]),
+    );
   }
 }
